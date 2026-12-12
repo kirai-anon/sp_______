@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
+using static Unity.Burst.Intrinsics.X86.Avx;
 
 public class Ball : MonoBehaviour
 {
@@ -39,6 +40,11 @@ public class Ball : MonoBehaviour
     private const float damageStackTimeLimit = 0.4f;
 
     private Canvas hudCanvas;
+
+    private readonly string[] suffixes =
+    {
+        "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod", "Vg"
+    };
 
     public void Initialize(BallType ballType, int resolution, BallSpawner ballSpawner, int hpMult, AudioClip[] ballSounds, CameraShake cameraControl, Canvas canvas)
     {
@@ -97,10 +103,11 @@ public class Ball : MonoBehaviour
         healthText = textObj.AddComponent<TextMesh>();
         healthText.text = health.ToString();
         healthText.fontSize = 50;
-        healthText.color = Color.white;
+        healthText.fontStyle = FontStyle.Bold;
+        healthText.color = Color.gray4;
         healthText.anchor = TextAnchor.MiddleCenter;
         healthText.alignment = TextAlignment.Center;
-        healthText.characterSize = 0.1f;
+        healthText.characterSize = 0.13f;
 
         // Collider for bullet hits
         CircleCollider2D col = gameObject.AddComponent<CircleCollider2D>();
@@ -245,6 +252,11 @@ public class Ball : MonoBehaviour
         public float TimeSince { get; private set; }
         public bool IsClosed { get; private set; } // <--- Tracks if this number is done receiving hits
 
+        private readonly string[] suffixes =
+        {
+            "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod", "Vg"
+        };
+
         public void Initialize(float initialDamage, DamageType damageType, float stackLimit)
         {
             Type = damageType;
@@ -274,7 +286,16 @@ public class Ball : MonoBehaviour
         {
             if (tmp != null)
             {
-                tmp.text = Mathf.Abs(accumulatedDamage).ToString("0.##"); // two decimals, looks like this: 1.00
+                float val = Mathf.Abs(accumulatedDamage);
+                int index = 0;
+
+                while (val >= 1000 && index < suffixes.Length - 1)
+                {
+                    val /= 1000;
+                    index++;
+                }
+
+                tmp.text = (val + suffixes[index]).ToString();
             }
         }
 
@@ -353,7 +374,15 @@ public class Ball : MonoBehaviour
     public void TakeTrueDamage(float damage, DamageType damageType)
     {
         health -= damage;
-        healthText.text = Mathf.Ceil(health).ToString();
+        
+        float val = Mathf.Abs(health);
+        int index = 0;
+        while (val >= 1000 && index < suffixes.Length - 1)
+        {
+            val /= 1000;
+            index++;
+        }
+        healthText.text = (val + suffixes[index]).ToString();
 
         float eff_strength = 0.45f * Mathf.Cos((damage / health + 1) * Mathf.PI) + 0.55f;
 
@@ -364,7 +393,7 @@ public class Ball : MonoBehaviour
         if (health <= 0)
         {
             AudioHelper.PlayClipAtPoint(audioClips[4 + baseStrength], soundPosition, 1f, soundPitch);
-            cameraShake.TriggerShake(0.3f, 0.15f * baseStrength);//duration,strenght
+            cameraShake.TriggerShake(0.3f, 0.4f * baseStrength);//duration,strenght
         }
         else
         {

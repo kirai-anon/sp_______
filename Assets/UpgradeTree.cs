@@ -89,6 +89,7 @@ public class UpgradeTree : MonoBehaviour
 
         if (currentState == GameManager.GameState.Play)
         {
+            if (currencyText != null) currencyText.gameObject.SetActive(true);
             upgradesContainer.gameObject.SetActive(false);
             PlayButton.gameObject.SetActive(false);
         }

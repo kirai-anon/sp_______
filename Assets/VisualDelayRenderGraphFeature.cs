@@ -8,6 +8,7 @@ public class VisualDelayVolume : VolumeComponent, IPostProcessComponent
 {
     public ClampedFloatParameter delay = new ClampedFloatParameter(0.85f, 0f, 0.98f);
     public ClampedFloatParameter intensity = new ClampedFloatParameter(0f, 0f, 1f);
+    public BoolParameter useUnscaledTime = new BoolParameter(false);
 
     public bool IsActive() => intensity.value > 0f;
     public bool IsTileCompatible() => false;
@@ -17,8 +18,12 @@ public class VisualDelayRenderGraphFeature : ScriptableRendererFeature
 {
     private class VisualDelayPass : ScriptableRenderPass
     {
-        private Material m_Material;
-        private RTHandle m_HistoryRTHandle;
+        private const float ReferenceFps = 60f;
+
+        private readonly Material m_Material;
+        private RTHandle m_HistoryA;
+        private RTHandle m_HistoryB;
+        private bool m_SwapHistory = false;
         private bool m_IsHistoryInitialized = false;
 
         private static readonly int DelayProperty = Shader.PropertyToID("_Delay");
@@ -35,12 +40,19 @@ public class VisualDelayRenderGraphFeature : ScriptableRendererFeature
         {
             public TextureHandle source;
             public TextureHandle historyInput;
-            public TextureHandle historyOutput;
+            public TextureHandle destination;
             public Material material;
-            public float delay;
+            public float effectiveDelay;
             public float intensity;
             public bool isHistoryInitialized;
             public RTHandle rawHistoryHandle;
+        }
+
+        private static float ComputeFrameRateIndependentDelay(float baseDelay, float deltaTime)
+        {
+            if (baseDelay <= 0f) return 0f;
+            float clampedDt = Mathf.Max(0f, deltaTime);
+            return Mathf.Pow(baseDelay, clampedDt * ReferenceFps);
         }
 
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
@@ -54,50 +66,78 @@ public class VisualDelayRenderGraphFeature : ScriptableRendererFeature
             UniversalResourceData resourceData = frameData.Get<UniversalResourceData>();
             UniversalCameraData cameraData = frameData.Get<UniversalCameraData>();
 
-            TextureHandle activeSource = resourceData.activeColorTexture;
+            if (!resourceData.activeColorTexture.IsValid()) return;
+
+            TextureHandle activeColor = resourceData.activeColorTexture;
             RenderTextureDescriptor desc = cameraData.cameraTargetDescriptor;
             desc.depthBufferBits = 0;
+            desc.msaaSamples = 1;
 
-            // Allocate persistent history RTHandle if needed or resized
-            bool didReallocate = RenderingUtils.ReAllocateIfNeeded(ref m_HistoryRTHandle, desc, FilterMode.Bilinear, TextureWrapMode.Clamp, name: "_2DDelayHistory");
-            if (didReallocate)
+            bool reallocA = RenderingUtils.ReAllocateHandleIfNeeded(
+                ref m_HistoryA, desc, FilterMode.Bilinear, TextureWrapMode.Clamp, name: "_2DDelayHistoryA");
+            bool reallocB = RenderingUtils.ReAllocateHandleIfNeeded(
+                ref m_HistoryB, desc, FilterMode.Bilinear, TextureWrapMode.Clamp, name: "_2DDelayHistoryB");
+
+            if (reallocA || reallocB)
             {
                 m_IsHistoryInitialized = false;
+                m_SwapHistory = false;
             }
 
-            // Create temp target for the current frame's processed output
-            TextureHandle tempTarget = UniversalRenderer.CreateRenderGraphTexture(renderGraph, desc, "_2DDelayTemp", true);
-            TextureHandle historyHandle = renderGraph.ImportTexture(m_HistoryRTHandle);
+            RTHandle currentReadHandle = m_SwapHistory ? m_HistoryB : m_HistoryA;
+            RTHandle currentWriteHandle = m_SwapHistory ? m_HistoryA : m_HistoryB;
 
-            // If history isn't initialized yet, seed it using a copy pass from the source on frame 1
+            TextureHandle historyReadTex = renderGraph.ImportTexture(currentReadHandle);
+            TextureHandle historyWriteTex = renderGraph.ImportTexture(currentWriteHandle);
+            TextureHandle tempTarget = UniversalRenderer.CreateRenderGraphTexture(
+                renderGraph, desc, "_2DDelayTemp", clear: false);
+
+            // Seed both history buffers on first frame so neither has uninitialized garbage
             if (!m_IsHistoryInitialized)
             {
-                using (var builder = renderGraph.AddRasterRenderPass<PassData>("2D Visual Delay Init", out var passData))
+                using (var builder = renderGraph.AddRasterRenderPass<PassData>("2D Visual Delay Init A", out var passData))
                 {
-                    passData.source = activeSource;
-                    passData.historyOutput = historyHandle;
+                    passData.source = activeColor;
+                    passData.destination = historyReadTex;
 
                     builder.UseTexture(passData.source, AccessFlags.Read);
-                    builder.SetRenderAttachment(passData.historyOutput, 0, AccessFlags.Write);
+                    builder.SetRenderAttachment(passData.destination, 0, AccessFlags.Write);
 
                     builder.SetRenderFunc(static (PassData data, RasterGraphContext context) =>
                     {
                         Blitter.BlitTexture(context.cmd, data.source, new Vector4(1, 1, 0, 0), 0, false);
                     });
                 }
+
+                using (var builder = renderGraph.AddRasterRenderPass<PassData>("2D Visual Delay Init B", out var passData))
+                {
+                    passData.source = activeColor;
+                    passData.destination = historyWriteTex;
+
+                    builder.UseTexture(passData.source, AccessFlags.Read);
+                    builder.SetRenderAttachment(passData.destination, 0, AccessFlags.Write);
+
+                    builder.SetRenderFunc(static (PassData data, RasterGraphContext context) =>
+                    {
+                        Blitter.BlitTexture(context.cmd, data.source, new Vector4(1, 1, 0, 0), 0, false);
+                    });
+                }
+
                 m_IsHistoryInitialized = true;
             }
 
+            float dt = volume.useUnscaledTime.value ? Time.unscaledDeltaTime : Time.deltaTime;
+            float effectiveDelay = ComputeFrameRateIndependentDelay(volume.delay.value, dt);
+
+            // 1. Blend current frame with previous frame's history into tempTarget
             using (var builder = renderGraph.AddRasterRenderPass<PassData>("2D Visual Delay Pass", out var passData))
             {
-                passData.source = activeSource;
-                passData.historyInput = historyHandle;
-                passData.historyOutput = historyHandle;
+                passData.source = activeColor;
+                passData.historyInput = historyReadTex;
                 passData.material = m_Material;
-                passData.delay = volume.delay.value;
+                passData.effectiveDelay = effectiveDelay;
                 passData.intensity = volume.intensity.value;
                 passData.isHistoryInitialized = m_IsHistoryInitialized;
-                passData.rawHistoryHandle = m_HistoryRTHandle;
 
                 builder.UseTexture(passData.source, AccessFlags.Read);
                 builder.UseTexture(passData.historyInput, AccessFlags.Read);
@@ -108,7 +148,7 @@ public class VisualDelayRenderGraphFeature : ScriptableRendererFeature
 
                 builder.SetRenderFunc(static (PassData data, RasterGraphContext context) =>
                 {
-                    data.material.SetFloat(DelayProperty, data.delay);
+                    data.material.SetFloat(DelayProperty, data.effectiveDelay);
                     data.material.SetFloat(IntensityProperty, data.intensity);
 
                     // Bind history texture globally for your custom shader
@@ -120,16 +160,29 @@ public class VisualDelayRenderGraphFeature : ScriptableRendererFeature
                 });
             }
 
-            // Update history buffer for the *next* frame by copying the newly rendered output (tempTarget) back into history RTHandle
-            // Render Graph handles this safely via a standard copy/blit pass or post-pass callback.
+            // 2. Write this frame's result into the alternate history buffer for next frame
             using (var builder = renderGraph.AddRasterRenderPass<PassData>("2D Visual Delay History Update", out var passData))
             {
                 passData.source = tempTarget;
-                passData.historyOutput = historyHandle;
-                passData.rawHistoryHandle = m_HistoryRTHandle;
+                passData.destination = historyWriteTex;
 
                 builder.UseTexture(passData.source, AccessFlags.Read);
-                builder.SetRenderAttachment(passData.historyOutput, 0, AccessFlags.Write);
+                builder.SetRenderAttachment(passData.destination, 0, AccessFlags.Write);
+
+                builder.SetRenderFunc(static (PassData data, RasterGraphContext context) =>
+                {
+                    Blitter.BlitTexture(context.cmd, data.source, new Vector4(1, 1, 0, 0), 0, false);
+                });
+            }
+
+            // 3. Copy processed output back into activeColorTexture since activeColorTexture is read-only
+            using (var builder = renderGraph.AddRasterRenderPass<PassData>("2D Visual Delay Output Copy", out var passData))
+            {
+                passData.source = tempTarget;
+                passData.destination = activeColor;
+
+                builder.UseTexture(passData.source, AccessFlags.Read);
+                builder.SetRenderAttachment(passData.destination, 0, AccessFlags.Write);
 
                 builder.SetRenderFunc(static (PassData data, RasterGraphContext context) =>
                 {
@@ -138,14 +191,16 @@ public class VisualDelayRenderGraphFeature : ScriptableRendererFeature
                 });
             }
 
-            // Redirect camera color to our processed temp target
-            resourceData.cameraColor = tempTarget;
+            m_SwapHistory = !m_SwapHistory;
         }
 
         public void Cleanup()
         {
-            m_HistoryRTHandle?.Release();
-            m_HistoryRTHandle = null;
+            m_HistoryA?.Release();
+            m_HistoryB?.Release();
+            m_HistoryA = null;
+            m_HistoryB = null;
+            m_SwapHistory = false;
             m_IsHistoryInitialized = false;
         }
     }

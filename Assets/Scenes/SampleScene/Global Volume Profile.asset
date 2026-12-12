@@ -19,6 +19,9 @@ MonoBehaviour:
   intensity:
     m_OverrideState: 1
     m_Value: 1
+  useUnscaledTime:
+    m_OverrideState: 0
+    m_Value: 0
 --- !u!114 &-7383867058787686798
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -34,13 +37,13 @@ MonoBehaviour:
   active: 1
   type:
     m_OverrideState: 1
-    m_Value: 0
+    m_Value: 4
   intensity:
     m_OverrideState: 1
-    m_Value: 0.373
+    m_Value: 0.6
   response:
     m_OverrideState: 1
-    m_Value: 0.362
+    m_Value: 1
   texture:
     m_OverrideState: 0
     m_Value: {fileID: 0}
@@ -63,6 +66,53 @@ MonoBehaviour:
   intensity:
     m_OverrideState: 1
     m_Value: 0.7
+  useUnscaledTime:
+    m_OverrideState: 0
+    m_Value: 0
+--- !u!114 &-3028719041843006781
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: VisualDelayVolume
+  m_EditorClassIdentifier: Assembly-CSharp::VisualDelayVolume
+  active: 1
+  delay:
+    m_OverrideState: 1
+    m_Value: 0.1
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0.5
+  useUnscaledTime:
+    m_OverrideState: 0
+    m_Value: 0
+--- !u!114 &-2728137548685170538
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: VisualDelayVolume
+  m_EditorClassIdentifier: Assembly-CSharp::VisualDelayVolume
+  active: 1
+  delay:
+    m_OverrideState: 1
+    m_Value: 0.5
+  intensity:
+    m_OverrideState: 1
+    m_Value: 1
+  useUnscaledTime:
+    m_OverrideState: 0
+    m_Value: 0
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -81,7 +131,8 @@ MonoBehaviour:
   - {fileID: 795722337136173171}
   - {fileID: 7544764269195815023}
   - {fileID: 6682755418785184984}
-  - {fileID: -3153336213522926934}
+  - {fileID: -3028719041843006781}
+  - {fileID: 2764475545723816906}
 --- !u!114 &795722337136173171
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -110,6 +161,47 @@ MonoBehaviour:
   scale:
     m_OverrideState: 1
     m_Value: 1
+--- !u!114 &2764475545723816906
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9da41ace7dfa914d91a53d83a14b810, type: 3}
+  m_Name: ExtremeChromaticAberration
+  m_EditorClassIdentifier: Assembly-CSharp::ExtremeChromaticAberration
+  active: 1
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0
+  edgeFalloff:
+    m_OverrideState: 0
+    m_Value: 1
+--- !u!114 &4708338182914132028
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: CustomChromaticAberration
+  m_EditorClassIdentifier: Assembly-CSharp::CustomChromaticAberration
+  active: 1
+  <displayName>k__BackingField: 
+  intensity:
+    <fieldHash>k__BackingField: -1424724752
+    m_OverrideState: 1
+    m_Value: 0
+  edgeFalloff:
+    <fieldHash>k__BackingField: -1185374360
+    m_OverrideState: 0
+    m_Value: 1
 --- !u!114 &6305064435512308273
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -128,15 +220,15 @@ MonoBehaviour:
     m_Value: 1
   threshold:
     m_OverrideState: 1
-    m_Value: 0.45
+    m_Value: 0.42
   intensity:
     m_OverrideState: 1
-    m_Value: 10
+    m_Value: 12
   scatter:
     m_OverrideState: 1
-    m_Value: 0.85
+    m_Value: 0.83
   clamp:
-    m_OverrideState: 0
+    m_OverrideState: 1
     m_Value: 0.6
   tint:
     m_OverrideState: 1
@@ -151,11 +243,11 @@ MonoBehaviour:
     m_OverrideState: 0
     m_Value: 6
   dirtTexture:
-    m_OverrideState: 1
+    m_OverrideState: 0
     m_Value: {fileID: 0}
     dimension: 1
   dirtIntensity:
-    m_OverrideState: 1
+    m_OverrideState: 0
     m_Value: 0
 --- !u!114 &6682755418785184984
 MonoBehaviour:
@@ -193,7 +285,7 @@ MonoBehaviour:
     m_Value: 32
   focalLength:
     m_OverrideState: 1
-    m_Value: 250
+    m_Value: 240
   bladeCount:
     m_OverrideState: 0
     m_Value: 5
@@ -218,16 +310,16 @@ MonoBehaviour:
   active: 1
   postExposure:
     m_OverrideState: 1
-    m_Value: 0
+    m_Value: -0.1
   contrast:
     m_OverrideState: 1
-    m_Value: 20
+    m_Value: 90
   colorFilter:
-    m_OverrideState: 0
-    m_Value: {r: 1, g: 1, b: 1, a: 1}
+    m_OverrideState: 1
+    m_Value: {r: 1, g: 0.78431374, b: 1, a: 1}
   hueShift:
     m_OverrideState: 0
     m_Value: -14
   saturation:
     m_OverrideState: 1
-    m_Value: 10
+    m_Value: 12

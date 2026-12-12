@@ -4,14 +4,16 @@ using TMPro;
 public class CurrencyDrop : MonoBehaviour
 {
     private Vector2 velocity;
-    private float radius = 0.12f;
+    private readonly float radius = 0.16f;
     private bool collected = false;
 
     // Denomination and Magnetism Properties
     public int currencyValue = 1;
     public float pullRadius = 8f;
     public float pullStrength = 1f;
-    public float mergeDistance = 0.5f; // Proximity threshold to check for a cluster
+    public float mergeDistance = 0.4f; // Proximity threshold to check for a cluster
+    public float pushRadius = 1f;
+    public float pushStrength = 2f;
 
     private float currentRotationAngle;
 
@@ -48,24 +50,38 @@ public class CurrencyDrop : MonoBehaviour
         velocity.y -= gravity * dt;
         velocity.x *= 0.99f;
 
-        // Pull force calculation stays per-frame
-        Collider2D[] colliders = Physics2D.OverlapCircleAll(transform.position, pullRadius);
+        // Pull and push calculations over the larger of pullRadius or pushRadius
+        float queryRadius = Mathf.Max(pullRadius, pushRadius);
+        Collider2D[] colliders = Physics2D.OverlapCircleAll(transform.position, queryRadius);
         foreach (var otherCol in colliders)
         {
             if (otherCol.gameObject == gameObject) continue;
 
             CurrencyDrop otherDrop = otherCol.GetComponent<CurrencyDrop>();
-            if (otherDrop != null && otherDrop.currencyValue == this.currencyValue)
-            {
-                Vector2 direction = (Vector2)(otherDrop.transform.position - transform.position);
-                float distance = direction.magnitude;
+            if (otherDrop == null) continue;
 
-                if (distance > 0.001f && distance < pullRadius)
-                {
-                    float pullFactor = Mathf.Clamp01(1f - (distance / pullRadius));
-                    Vector2 acceleration = direction.normalized * (pullStrength * pullFactor);
-                    velocity += acceleration * dt;
-                }
+            Vector2 toOther = (Vector2)(otherDrop.transform.position - transform.position);
+            float distance = toOther.magnitude;
+            if (distance <= 0.0001f) continue;
+
+            Vector2 dirToOther = toOther / distance;
+
+            // Pull same-value drops inward
+            if (otherDrop.currencyValue == this.currencyValue && distance < pullRadius)
+            {
+                float pullFactor = Mathf.Clamp01(1f - (distance / pullRadius));
+                Vector2 pullAccel = dirToOther * (pullStrength * pullFactor);
+                velocity += pullAccel * dt;
+            }
+
+            // Push away from nearby drops at pushRadius / distance (clamped to avoid spikes)
+            if (distance < pushRadius)
+            {
+                float safeDistance = Mathf.Max(distance, 0.1f);
+                float pushFactor = Mathf.Min(pushRadius / safeDistance, 10f);
+                Vector2 awayDir = -dirToOther;
+                Vector2 pushAccel = awayDir * (pushStrength * pushFactor);
+                velocity += pushAccel * dt;
             }
         }
 
@@ -156,11 +172,22 @@ public class CurrencyDrop : MonoBehaviour
         }
     }
 
-    private string FormatCurrencyValue(int val)
+    private readonly string[] suffixes =
     {
-        if (val >= 1000000) return (val / 1000000) + "M";
-        if (val >= 1000) return (val / 1000) + "K";
-        return val.ToString();
+        "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod", "Vg"
+    };
+    private string FormatCurrencyValue(double val)
+    {
+        int index = 0;
+
+        while (val >= 1000 && index < suffixes.Length - 1)
+        {
+            val /= 1000;
+            index++;
+        }
+
+        // Optional: Use val.ToString("0.##") to limit decimal places (e.g., "1.25M")
+        return val + suffixes[index];
     }
 
     private void SetupTextDisplay()
@@ -171,9 +198,9 @@ public class CurrencyDrop : MonoBehaviour
 
         valueText = textObj.AddComponent<TextMeshPro>();
         valueText.alignment = TextAlignmentOptions.Center;
-        valueText.fontSize = 5;
-        valueText.color = Color.white;
-        
+        valueText.fontSize = 3;
+        valueText.color = Color.gray9;
+
         if (sr != null)
         {
             valueText.sortingLayerID = sr.sortingLayerID;
@@ -228,7 +255,7 @@ public class CurrencyDrop : MonoBehaviour
 
                 // Check if the rotated coordinate falls within the square bounds
                 if (Mathf.Abs(rotX) <= squareSize / 2f && Mathf.Abs(rotY) <= squareSize / 2f &&
-                    (Mathf.Abs(rotX) >= innerSize  / 2f || Mathf.Abs(rotY) >= innerSize  / 2f))
+                    (Mathf.Abs(rotX) >= innerSize / 2f || Mathf.Abs(rotY) >= innerSize / 2f))
                 {
                     texture.SetPixel(x, y, color);
                 }

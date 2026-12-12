@@ -214,7 +214,7 @@ LineRenderer:
   - {x: 0.866, y: -0.5, z: 0}
   m_Parameters:
     serializedVersion: 3
-    widthMultiplier: 0.1
+    widthMultiplier: 0.075
     widthCurve:
       serializedVersion: 2
       m_Curve:
@@ -338,8 +338,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967190
-  m_fontColor: {r: 0.5882353, g: 1, b: 1, a: 1}
+    rgba: 4290756495
+  m_fontColor: {r: 0.56078434, g: 0.7490196, b: 0.7490196, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -1055,7 +1055,7 @@ LineRenderer:
   - {x: 0.866, y: -0.5, z: 0}
   m_Parameters:
     serializedVersion: 3
-    widthMultiplier: 0.1
+    widthMultiplier: 0.075
     widthCurve:
       serializedVersion: 2
       m_Curve:
@@ -1518,17 +1518,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   targetMusicSource: {fileID: 2105287653}
-  width: 8
-  height: 8
+  width: 10
+  height: 10
   spacing: 4
-  baseJitter: 2
-  jitterAmount: 1.5
-  driftSpeed: 0.1
-  colorChangeSpeed: 500
-  pulseGlowColor: {r: 0.5882353, g: 0.5882353, b: 1, a: 1}
+  baseJitter: 1.5
+  jitterAmount: 3
+  driftSpeed: 0.2
+  colorChangeSpeed: 40
+  pulseGlowColor: {r: 0.15686275, g: 0.15686275, b: 0.3137255, a: 1}
+  defaultBlueMin: 0.01
+  defaultBlueMax: 0.05
   pulseIntensity: 1
-  pulseSensitivity: 0.5
-  fallSpeed: 15
+  pulseSensitivity: 0.15
+  fallSpeed: 20
+  postProcessVolume: {fileID: 1515609399}
+  baseAberration: 0
+  aberrationMultiplier: 100
 --- !u!4 &1788032557
 Transform:
   m_ObjectHideFlags: 0
@@ -1687,7 +1692,7 @@ LineRenderer:
   - {x: 0.3, y: 0, z: 0}
   m_Parameters:
     serializedVersion: 3
-    widthMultiplier: 0.1
+    widthMultiplier: 0.075
     widthCurve:
       serializedVersion: 2
       m_Curve:
@@ -1912,7 +1917,7 @@ LineRenderer:
   - {x: -0.5, y: -0.87, z: 0}
   m_Parameters:
     serializedVersion: 3
-    widthMultiplier: 0.1
+    widthMultiplier: 0.075
     widthCurve:
       serializedVersion: 2
       m_Curve:
@@ -2030,7 +2035,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: ad5288a8540107a4c99b22842db827a1, type: 3}
+  m_Resource: {fileID: 8300000, guid: 15944fec6d7bf824fb103ae55bfd06e5, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 1
   m_Pitch: 1

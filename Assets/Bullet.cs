@@ -34,7 +34,7 @@ public class Bullet : MonoBehaviour
     private Sprite CreateParticleSprite()
     {
         int size = 20;
-        Texture2D texture = new Texture2D(size, size);
+        Texture2D texture = new(size, size);
 
         for (int y = 0; y < size; y++)
         {

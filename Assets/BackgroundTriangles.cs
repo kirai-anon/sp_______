@@ -17,11 +17,19 @@ public class FlatLandscape : MonoBehaviour
     [Header("Color Shifting")]
     public float colorChangeSpeed = 1.5f;
     public Color pulseGlowColor = new Color(0.2f, 0.6f, 1f);
+    public float defaultBlueMin = 0.01f;
+    public float defaultBlueMax = 0.04f;
 
     [Header("Audio Settings")]
     public float pulseIntensity = 2f;
     public float pulseSensitivity = 15f;
     [Range(1f, 30f)] public float fallSpeed = 12f; // Smooths out jittery frames
+
+    [Header("Chromatic Aberration")]
+    public UnityEngine.Rendering.Volume postProcessVolume;
+    private ExtremeChromaticAberration customAberration;
+    public float baseAberration = 0.1f;
+    public float aberrationMultiplier = 1.5f;
 
     private float[] spectrum = new float[512];
     private float[] smoothedSpectrum = new float[64];
@@ -40,6 +48,9 @@ public class FlatLandscape : MonoBehaviour
 
     void Start()
     {
+        if (postProcessVolume != null)
+            postProcessVolume.profile.TryGet(out customAberration);
+
         mesh = new Mesh();
         mesh.MarkDynamic();
         GetComponent<MeshFilter>().mesh = mesh;
@@ -90,21 +101,24 @@ public class FlatLandscape : MonoBehaviour
         {
             targetMusicSource.GetSpectrumData(spectrum, 0, FFTWindow.BlackmanHarris);
 
-            // Process and smooth the first 64 frequency bins
             for (int i = 0; i < 64; i++)
             {
-                // Boost higher frequencies so trebles/mids are as visible as bass
                 float frequencyBoost = 1f + (i * 0.25f);
-                // Sqrt compresses extreme bass spikes and lifts quiet beats
                 float rawValue = Mathf.Sqrt(spectrum[i] * frequencyBoost) * pulseSensitivity;
 
-                // Snap up instantly on beats, decay smoothly when quiet
                 if (rawValue > smoothedSpectrum[i])
                     smoothedSpectrum[i] = rawValue;
                 else
                     smoothedSpectrum[i] = Mathf.Lerp(smoothedSpectrum[i], rawValue, Time.deltaTime * fallSpeed);
             }
         }
+        else
+        {
+            for (int i = 0; i < 64; i++)
+                smoothedSpectrum[i] = Mathf.Lerp(smoothedSpectrum[i], 0f, Time.deltaTime * fallSpeed);
+        }
+
+        UpdateChromaticAberration();
 
         int v = 0;
         int triIndex = 0;
@@ -133,21 +147,34 @@ public class FlatLandscape : MonoBehaviour
 
         mesh.vertices = vertices;
         mesh.colors = colors;
-        mesh.RecalculateBounds(); // Prevents camera frustum culling when vertices move
+        mesh.RecalculateBounds();
+    }
+
+    void UpdateChromaticAberration()
+    {
+        if (customAberration == null) return;
+
+        customAberration.intensity.overrideState = true;
+
+        float peakBass = 0f;
+        for (int i = 0; i < 8; i++)
+        {
+            if (smoothedSpectrum[i] > peakBass)
+                peakBass = smoothedSpectrum[i];
+        }
+
+        float targetIntensity = baseAberration + (peakBass * aberrationMultiplier);
+        customAberration.intensity.value = Mathf.Max(targetIntensity, baseAberration);
     }
 
     void UpdateTriangle(int index, Vector3 p1, Vector3 p2, Vector3 p3, float pulse)
     {
         if (Random.value < 0.001f) targetColors[index] = GetBlueColor();
 
-        // Smoothly drift the base ambient color
         Color baseAmbient = Color.Lerp(colors[index], targetColors[index], Time.deltaTime * colorChangeSpeed);
-
-        // Add the audio glow on top of the base color
         Color finalColor = baseAmbient + (pulseGlowColor * pulse);
         for (int i = 0; i < 3; i++) colors[index + i] = finalColor;
 
-        // Push forward on Z-axis
         Vector3 pulseOffset = Vector3.back * (pulse * pulseIntensity);
         vertices[index] = p1 + pulseOffset;
         vertices[index + 1] = p2 + pulseOffset;
@@ -164,7 +191,7 @@ public class FlatLandscape : MonoBehaviour
 
     Color GetBlueColor()
     {
-        float s = Random.Range(0.01f, 0.04f);
+        float s = Random.Range(defaultBlueMin, defaultBlueMax);
         return new Color(s, s, s * 2.5f);
     }
 }
